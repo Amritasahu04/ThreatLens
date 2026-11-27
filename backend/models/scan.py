@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from backend.models.target import Target
 from backend.models.finding import Finding, Severity
-
+from backend.models.recon import ReconResult
 
 class ScanStatus(str, Enum):
     PENDING = "pending"
@@ -20,6 +20,7 @@ class ScanResult(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid4()))
 
     target: Target
+    recon: ReconResult | None = None
     status: ScanStatus = ScanStatus.PENDING
 
     created_at: datetime = Field(

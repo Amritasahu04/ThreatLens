@@ -2,21 +2,28 @@ import asyncio
 from datetime import datetime, timezone
 
 from backend.core.logger import logger
+from backend.core.exceptions import ScanError
+
 from backend.models.target import Target
 from backend.models.finding import Finding
 from backend.models.scan import ScanResult, ScanStatus
+
 from backend.modules.base import BaseModule
 from backend.scanner.scope import ScopeController
-from backend.scanner.http_client import AsyncHTTPClient
+from backend.scanner.http_client import (
+    AsyncHTTPClient,
+    ScanResponse
+)
+from backend.scanner.recon import ReconEngine
 
 
 class ScannerEngine:
-    """Core orchestration engine for ThreatLens."""
 
     def __init__(self):
         self.modules: dict[str, BaseModule] = {}
 
     def register_module(self, module: BaseModule):
+
         if not isinstance(module, BaseModule):
             raise TypeError("Invalid detection module.")
 
@@ -39,10 +46,14 @@ class ScannerEngine:
         ]
 
     @staticmethod
-    def deduplicate(findings: list[Finding]) -> list[Finding]:
+    def deduplicate(
+        findings: list[Finding]
+    ) -> list[Finding]:
+
         unique = {}
 
         for finding in findings:
+
             key = (
                 finding.module,
                 finding.title,
@@ -55,7 +66,41 @@ class ScannerEngine:
 
         return list(unique.values())
 
-    async def scan(self, target: Target) -> ScanResult:
+    async def analyze_response(
+        self,
+        target: Target,
+        response: ScanResponse,
+        result: ScanResult
+    ):
+
+        for module in list(self.modules.values()):
+
+            try:
+                if not module.is_applicable(response):
+                    continue
+
+                findings = await asyncio.wait_for(
+                    module.analyze(target, response),
+                    timeout=10.0
+                )
+
+                result.findings.extend(findings)
+
+            except Exception as exc:
+                result.errors.append(
+                    f"{module.name}: {type(exc).__name__}"
+                )
+
+                logger.warning(
+                    f"Module failed: {module.name}"
+                )
+
+    async def scan(
+        self,
+        target: Target,
+        crawl: bool = False
+    ) -> ScanResult:
+
         result = ScanResult(target=target)
 
         result.status = ScanStatus.RUNNING
@@ -69,36 +114,47 @@ class ScannerEngine:
             scope = ScopeController(target)
 
             async with AsyncHTTPClient(scope) as client:
-                response = await client.get(target.url)
 
-                result.endpoints_discovered.append(
-                    response.url
-                )
+                if crawl:
+                    recon_engine = ReconEngine(
+                        scope,
+                        client
+                    )
 
-                logger.info("Target response received")
+                    recon, responses = await recon_engine.run(
+                        target.url
+                    )
 
-                for module in list(self.modules.values()):
-                    try:
-                        if not module.is_applicable(response):
-                            continue
+                    result.recon = recon
 
-                        logger.info(f"Running: {module.name}")
+                    result.endpoints_discovered = [
+                        endpoint.url
+                        for endpoint in recon.endpoints
+                    ]
 
-                        findings = await asyncio.wait_for(
-                            module.analyze(target, response),
-                            timeout=10.0
+                    result.errors.extend(recon.errors)
+
+                    if not responses:
+                        raise ScanError(
+                            "No target pages were retrieved."
                         )
 
-                        result.findings.extend(findings)
+                else:
+                    response = await client.get(target.url)
 
-                    except Exception as exc:
-                        result.errors.append(
-                            f"{module.name}: {type(exc).__name__}"
-                        )
+                    responses = [response]
 
-                        logger.warning(
-                            f"Module failed: {module.name}"
-                        )
+                    result.endpoints_discovered.append(
+                        response.url
+                    )
+
+                for response in responses:
+
+                    await self.analyze_response(
+                        target,
+                        response,
+                        result
+                    )
 
                 result.findings = self.deduplicate(
                     result.findings
