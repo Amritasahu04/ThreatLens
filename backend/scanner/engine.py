@@ -1,0 +1,132 @@
+import asyncio
+from datetime import datetime, timezone
+
+from backend.core.logger import logger
+from backend.models.target import Target
+from backend.models.finding import Finding
+from backend.models.scan import ScanResult, ScanStatus
+from backend.modules.base import BaseModule
+from backend.scanner.scope import ScopeController
+from backend.scanner.http_client import AsyncHTTPClient
+
+
+class ScannerEngine:
+    """Core orchestration engine for ThreatLens."""
+
+    def __init__(self):
+        self.modules: dict[str, BaseModule] = {}
+
+    def register_module(self, module: BaseModule):
+        if not isinstance(module, BaseModule):
+            raise TypeError("Invalid detection module.")
+
+        if module.name in self.modules:
+            raise ValueError(
+                f"Module '{module.name}' already registered."
+            )
+
+        self.modules[module.name] = module
+
+        logger.info(f"Module registered: {module.name}")
+
+    def unregister_module(self, name: str):
+        self.modules.pop(name, None)
+
+    def list_modules(self) -> list[dict]:
+        return [
+            module.metadata()
+            for module in self.modules.values()
+        ]
+
+    @staticmethod
+    def deduplicate(findings: list[Finding]) -> list[Finding]:
+        unique = {}
+
+        for finding in findings:
+            key = (
+                finding.module,
+                finding.title,
+                finding.url,
+                finding.cwe_id
+            )
+
+            if key not in unique:
+                unique[key] = finding
+
+        return list(unique.values())
+
+    async def scan(self, target: Target) -> ScanResult:
+        result = ScanResult(target=target)
+
+        result.status = ScanStatus.RUNNING
+        result.started_at = datetime.now(timezone.utc)
+
+        logger.info(f"Scan initialized: {result.id}")
+
+        client = None
+
+        try:
+            scope = ScopeController(target)
+
+            async with AsyncHTTPClient(scope) as client:
+                response = await client.get(target.url)
+
+                result.endpoints_discovered.append(
+                    response.url
+                )
+
+                logger.info("Target response received")
+
+                for module in list(self.modules.values()):
+                    try:
+                        if not module.is_applicable(response):
+                            continue
+
+                        logger.info(f"Running: {module.name}")
+
+                        findings = await asyncio.wait_for(
+                            module.analyze(target, response),
+                            timeout=10.0
+                        )
+
+                        result.findings.extend(findings)
+
+                    except Exception as exc:
+                        result.errors.append(
+                            f"{module.name}: {type(exc).__name__}"
+                        )
+
+                        logger.warning(
+                            f"Module failed: {module.name}"
+                        )
+
+                result.findings = self.deduplicate(
+                    result.findings
+                )
+
+                result.status = ScanStatus.COMPLETED
+
+        except asyncio.CancelledError:
+            result.status = ScanStatus.CANCELLED
+            logger.warning("Scan cancelled")
+            raise
+
+        except Exception as exc:
+            result.status = ScanStatus.FAILED
+            result.errors.append(str(exc))
+
+            logger.error(
+                f"Scan failed: {type(exc).__name__}"
+            )
+
+        finally:
+            if client is not None:
+                result.requests_sent = client.requests_sent
+
+            result.completed_at = datetime.now(timezone.utc)
+
+            logger.info(
+                f"Scan finished: {result.status.value}"
+            )
+
+        return result
