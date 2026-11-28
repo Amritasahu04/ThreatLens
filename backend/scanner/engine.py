@@ -1,6 +1,6 @@
 import asyncio
 from datetime import datetime, timezone
-
+from backend.modules.registry import ModuleRegistry
 from backend.core.logger import logger
 from backend.core.exceptions import ScanError
 
@@ -19,8 +19,12 @@ from backend.scanner.recon import ReconEngine
 
 class ScannerEngine:
 
-    def __init__(self):
+    def __init__(self, load_defaults: bool = False):
         self.modules: dict[str, BaseModule] = {}
+
+        if load_defaults:
+            for module in ModuleRegistry.get_modules():
+                self.register_module(module)
 
     def register_module(self, module: BaseModule):
 
