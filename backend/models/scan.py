@@ -3,7 +3,7 @@ from uuid import uuid4
 from datetime import datetime, timezone
 from backend.models.verification import VerificationSummary
 from pydantic import BaseModel, Field
-
+from backend.models.graph import AttackSurfaceGraph
 from backend.models.target import Target
 from backend.models.finding import Finding, Severity
 from backend.models.recon import ReconResult
@@ -22,6 +22,7 @@ class ScanResult(BaseModel):
     target: Target
     recon: ReconResult | None = None
     verification_summary: VerificationSummary | None = None
+    attack_surface: AttackSurfaceGraph | None = None
     status: ScanStatus = ScanStatus.PENDING
 
     created_at: datetime = Field(

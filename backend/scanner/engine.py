@@ -19,19 +19,22 @@ from backend.scanner.http_client import (
 from backend.scanner.recon import ReconEngine
 
 from backend.verification.engine import ThreatVerify
-
+from backend.graph.engine import ThreatMap
 
 class ScannerEngine:
 
     def __init__(
         self,
         load_defaults: bool = False,
-        enable_verification: bool = True
+        enable_verification: bool = True,
+        enable_mapping: bool = True
     ):
 
         self.modules: dict[str, BaseModule] = {}
         self.enable_verification = enable_verification
+        self.enable_mapping = enable_mapping
         self.verifier = ThreatVerify()
+        self.mapper = ThreatMap()
 
         if load_defaults:
             for module in ModuleRegistry.get_modules():
@@ -198,6 +201,16 @@ class ScannerEngine:
                     logger.info(
                         "ThreatVerify completed"
                     )
+
+                if self.enable_mapping:
+
+                    logger.info("ThreatMap initialized")
+
+                    result.attack_surface = (
+                        self.mapper.generate(result)
+                    )
+
+                    logger.info("ThreatMap completed")
 
                 result.status = ScanStatus.COMPLETED
 
