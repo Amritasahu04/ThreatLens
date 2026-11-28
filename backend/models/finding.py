@@ -1,7 +1,7 @@
 from enum import Enum
 from uuid import uuid4
 from datetime import datetime, timezone
-
+from backend.models.verification import VerificationResult
 from pydantic import BaseModel, Field
 
 
@@ -60,7 +60,8 @@ class Finding(BaseModel):
     impact: str = ""
     remediation: str = ""
     references: list[str] = Field(default_factory=list)
-
+    fingerprint: str | None = None
+    verification: VerificationResult | None = None
     discovered_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
     )

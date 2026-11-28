@@ -1,7 +1,7 @@
 from enum import Enum
 from uuid import uuid4
 from datetime import datetime, timezone
-
+from backend.models.verification import VerificationSummary
 from pydantic import BaseModel, Field
 
 from backend.models.target import Target
@@ -21,6 +21,7 @@ class ScanResult(BaseModel):
 
     target: Target
     recon: ReconResult | None = None
+    verification_summary: VerificationSummary | None = None
     status: ScanStatus = ScanStatus.PENDING
 
     created_at: datetime = Field(
@@ -42,6 +43,16 @@ class ScanResult(BaseModel):
     @property
     def total_findings(self) -> int:
         return len(self.findings)
+
+    @property
+    def actionable_findings(self) -> list[Finding]:
+
+        return [
+            finding
+            for finding in self.findings
+            if finding.verification_status.value
+            != "false_positive"
+        ]
 
     @property
     def duration(self) -> float | None:

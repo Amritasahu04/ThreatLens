@@ -1,6 +1,6 @@
 import asyncio
 from datetime import datetime, timezone
-from backend.modules.registry import ModuleRegistry
+
 from backend.core.logger import logger
 from backend.core.exceptions import ScanError
 
@@ -9,6 +9,8 @@ from backend.models.finding import Finding
 from backend.models.scan import ScanResult, ScanStatus
 
 from backend.modules.base import BaseModule
+from backend.modules.registry import ModuleRegistry
+
 from backend.scanner.scope import ScopeController
 from backend.scanner.http_client import (
     AsyncHTTPClient,
@@ -16,11 +18,20 @@ from backend.scanner.http_client import (
 )
 from backend.scanner.recon import ReconEngine
 
+from backend.verification.engine import ThreatVerify
+
 
 class ScannerEngine:
 
-    def __init__(self, load_defaults: bool = False):
+    def __init__(
+        self,
+        load_defaults: bool = False,
+        enable_verification: bool = True
+    ):
+
         self.modules: dict[str, BaseModule] = {}
+        self.enable_verification = enable_verification
+        self.verifier = ThreatVerify()
 
         if load_defaults:
             for module in ModuleRegistry.get_modules():
@@ -41,9 +52,11 @@ class ScannerEngine:
         logger.info(f"Module registered: {module.name}")
 
     def unregister_module(self, name: str):
+
         self.modules.pop(name, None)
 
     def list_modules(self) -> list[dict]:
+
         return [
             module.metadata()
             for module in self.modules.values()
@@ -91,6 +104,7 @@ class ScannerEngine:
                 result.findings.extend(findings)
 
             except Exception as exc:
+
                 result.errors.append(
                     f"{module.name}: {type(exc).__name__}"
                 )
@@ -120,6 +134,7 @@ class ScannerEngine:
             async with AsyncHTTPClient(scope) as client:
 
                 if crawl:
+
                     recon_engine = ReconEngine(
                         scope,
                         client
@@ -144,6 +159,7 @@ class ScannerEngine:
                         )
 
                 else:
+
                     response = await client.get(target.url)
 
                     responses = [response]
@@ -164,14 +180,37 @@ class ScannerEngine:
                     result.findings
                 )
 
+                if self.enable_verification:
+
+                    logger.info("ThreatVerify initialized")
+
+                    result.findings = self.verifier.verify_all(
+                        result.findings,
+                        responses
+                    )
+
+                    result.verification_summary = (
+                        self.verifier.summarize(
+                            result.findings
+                        )
+                    )
+
+                    logger.info(
+                        "ThreatVerify completed"
+                    )
+
                 result.status = ScanStatus.COMPLETED
 
         except asyncio.CancelledError:
+
             result.status = ScanStatus.CANCELLED
+
             logger.warning("Scan cancelled")
+
             raise
 
         except Exception as exc:
+
             result.status = ScanStatus.FAILED
             result.errors.append(str(exc))
 
@@ -180,6 +219,7 @@ class ScannerEngine:
             )
 
         finally:
+
             if client is not None:
                 result.requests_sent = client.requests_sent
 
