@@ -1,6 +1,6 @@
 import asyncio
 from datetime import datetime, timezone
-
+from backend.correlation.engine import ThreatChain
 from backend.core.logger import logger
 from backend.core.exceptions import ScanError
 
@@ -27,19 +27,23 @@ class ScannerEngine:
         self,
         load_defaults: bool = False,
         enable_verification: bool = True,
-        enable_mapping: bool = True
+        enable_mapping: bool = True,
+        enable_correlation: bool = True
     ):
 
         self.modules: dict[str, BaseModule] = {}
+
         self.enable_verification = enable_verification
         self.enable_mapping = enable_mapping
+        self.enable_correlation = enable_correlation
+
         self.verifier = ThreatVerify()
         self.mapper = ThreatMap()
+        self.correlator = ThreatChain()
 
         if load_defaults:
             for module in ModuleRegistry.get_modules():
                 self.register_module(module)
-
     def register_module(self, module: BaseModule):
 
         if not isinstance(module, BaseModule):
@@ -211,7 +215,15 @@ class ScannerEngine:
                     )
 
                     logger.info("ThreatMap completed")
+                if self.enable_correlation:
 
+                    logger.info("ThreatChain initialized")
+
+                    result.correlation = (
+                        self.correlator.analyze(result)
+                    )
+
+                    logger.info("ThreatChain completed")
                 result.status = ScanStatus.COMPLETED
 
         except asyncio.CancelledError:
