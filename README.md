@@ -2,7 +2,7 @@
 
 **See your application's security gaps. Understand their impact. Know what to fix first.**
 
-**[Download Latest Release](https://github.com/Amritasahu04/ThreatLens-/releases/latest)** · [Report a Bug](https://github.com/Amritasahu04/ThreatLens--Web-Application-Vulnerability-Scanner/issues)
+**[Download Latest Release](https://github.com/Amritasahu04/ThreatLens/releases/latest)** · [Report a Bug](https://github.com/Amritasahu04/ThreatLens/issues)
 
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB) ![FastAPI](https://img.shields.io/badge/FastAPI-009688) ![React](https://img.shields.io/badge/React-19-61DAFB) ![SQLite](https://img.shields.io/badge/SQLite-003B57) ![Scope](https://img.shields.io/badge/Scope-Local%20lab-orange)
 
