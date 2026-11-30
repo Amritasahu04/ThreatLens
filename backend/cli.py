@@ -5,6 +5,7 @@ import json
 from backend.models.target import Target
 from backend.scanner.engine import ScannerEngine
 from backend.tracking.engine import ThreatTrack
+from backend.remediation.engine import ThreatFix
 
 
 async def run_scan(args):
@@ -14,9 +15,7 @@ async def run_scan(args):
         authorized=args.authorized
     )
 
-    scanner = ScannerEngine(
-        load_defaults=True
-    )
+    scanner = ScannerEngine(load_defaults=True)
 
     tracker = ThreatTrack()
 
@@ -33,9 +32,15 @@ async def run_scan(args):
         "findings": result.total_findings,
         "requests_sent": result.requests_sent,
         "errors": result.errors,
+
         "tracking": (
             result.tracking.model_dump(mode="json")
             if result.tracking else None
+        ),
+
+        "remediation": (
+            result.remediation.summary.model_dump(mode="json")
+            if result.remediation else None
         )
     }
 
@@ -56,14 +61,12 @@ def main():
     )
 
     scan = commands.add_parser("scan")
-
     scan.add_argument("url")
 
     scan.add_argument(
         "--authorized",
         action="store_true",
-        required=True,
-        help="Confirm permission to scan the target."
+        required=True
     )
 
     scan.add_argument(
@@ -80,17 +83,17 @@ def main():
     report = commands.add_parser("report")
     report.add_argument("scan_id")
 
+    fixes = commands.add_parser("fixes")
+    fixes.add_argument("scan_id")
+
     args = parser.parse_args()
 
     if args.command == "scan":
-
         return asyncio.run(run_scan(args))
 
     tracker = ThreatTrack()
 
     if args.command == "history":
-
-        history = tracker.get_history(args.url)
 
         output = [
             {
@@ -99,14 +102,14 @@ def main():
                 "findings": scan.total_findings,
                 "status": scan.status.value
             }
-            for scan in history
+            for scan in tracker.get_history(args.url)
         ]
 
     elif args.command == "trends":
 
         output = tracker.trends(args.url)
 
-    elif args.command == "report":
+    elif args.command in ("report", "fixes"):
 
         scan = tracker.get_scan(args.scan_id)
 
@@ -115,7 +118,23 @@ def main():
             print("Scan not found.")
             return 1
 
-        output = scan.model_dump(mode="json")
+        if args.command == "report":
+
+            output = scan.model_dump(mode="json")
+
+        else:
+
+            if scan.status.value != "completed":
+
+                print("Remediation requires a completed scan.")
+                return 1
+
+            remediation = (
+                scan.remediation
+                or ThreatFix().generate(scan)
+            )
+
+            output = remediation.model_dump(mode="json")
 
     print(json.dumps(output, indent=2))
 

@@ -7,7 +7,7 @@ from backend.models.tracking import ModuleCoverage
 from backend.models.target import Target
 from backend.models.finding import Finding
 from backend.models.scan import ScanResult, ScanStatus
-
+from backend.remediation.engine import ThreatFix
 from backend.modules.base import BaseModule
 from backend.modules.registry import ModuleRegistry
 
@@ -28,7 +28,8 @@ class ScannerEngine:
         load_defaults: bool = False,
         enable_verification: bool = True,
         enable_mapping: bool = True,
-        enable_correlation: bool = True
+        enable_correlation: bool = True,
+        enable_remediation: bool = True
     ):
 
         self.modules: dict[str, BaseModule] = {}
@@ -36,14 +37,17 @@ class ScannerEngine:
         self.enable_verification = enable_verification
         self.enable_mapping = enable_mapping
         self.enable_correlation = enable_correlation
+        self.enable_remediation = enable_remediation
 
         self.verifier = ThreatVerify()
         self.mapper = ThreatMap()
         self.correlator = ThreatChain()
+        self.remediator = ThreatFix()
 
         if load_defaults:
             for module in ModuleRegistry.get_modules():
                 self.register_module(module)
+    
     def register_module(self, module: BaseModule):
 
         if not isinstance(module, BaseModule):
@@ -234,6 +238,16 @@ class ScannerEngine:
                     )
 
                     logger.info("ThreatChain completed")
+                
+                if self.enable_remediation:
+
+                    logger.info("ThreatFix initialized")
+
+                    result.remediation = (
+                        self.remediator.generate(result)
+                    )
+
+                    logger.info("ThreatFix completed")
                 result.status = ScanStatus.COMPLETED
 
         except asyncio.CancelledError:

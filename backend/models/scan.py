@@ -7,7 +7,7 @@ from backend.models.graph import AttackSurfaceGraph
 from backend.models.target import Target
 from backend.models.finding import Finding, Severity
 from backend.models.recon import ReconResult
-
+from backend.models.remediation import ThreatFixResult
 from backend.models.correlation import ThreatChainResult
 from backend.models.tracking import (
     ModuleCoverage,
@@ -30,7 +30,11 @@ class ScanResult(BaseModel):
     attack_surface: AttackSurfaceGraph | None = None
     correlation: ThreatChainResult | None = None
     tracking: ThreatTrackResult | None = None
+    remediation: ThreatFixResult | None = None
 
+    module_coverage: list[ModuleCoverage] = Field(
+        default_factory=list
+    )
     module_coverage: list[ModuleCoverage] = Field(
         default_factory=list
     )
