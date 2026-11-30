@@ -142,3 +142,25 @@ async def test_crawl_page_limit(monkeypatch):
 
     assert result.pages_crawled == 1
     assert "page_limit" in result.limits_reached
+
+@pytest.mark.asyncio
+async def test_crawl_memory_limit(monkeypatch):
+
+    from backend.core.config import settings
+
+    monkeypatch.setattr(
+        settings,
+        "MAX_CRAWL_RESPONSE_BYTES",
+        1
+    )
+
+    crawler = WebCrawler(
+        create_scope(),
+        FakeHTTPClient()
+    )
+
+    result, responses = await crawler.crawl(BASE_URL)
+
+    assert "response_memory_limit" in result.limits_reached
+    assert responses == []
+    assert result.errors

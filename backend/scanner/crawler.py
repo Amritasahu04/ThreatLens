@@ -66,6 +66,7 @@ class WebCrawler:
 
         result = ReconResult()
         responses = []
+        retained_bytes = 0
 
         queue = deque([(start_url, 0)])
         inventory = {}
@@ -119,7 +120,19 @@ class WebCrawler:
             )
 
             result.pages_crawled += 1
+            if (
+                retained_bytes + len(response.content)
+                > settings.MAX_CRAWL_RESPONSE_BYTES
+            ):
+                result.limits_reached.append(
+                    "response_memory_limit"
+                )
+                result.errors.append(
+                    "Crawl response retention budget reached."
+                )
+                break
             responses.append(response)
+            retained_bytes += len(response.content)
 
             if not 200 <= response.status_code < 300:
                 continue

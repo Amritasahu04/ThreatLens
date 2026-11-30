@@ -27,6 +27,7 @@ jobs:
             curl -fsS "http://127.0.0.1:$port/" >/dev/null
           done
           python -m pytest tests/ -q
+          python -m backend.benchmarking.run
   frontend:
     runs-on: ubuntu-latest
     defaults:

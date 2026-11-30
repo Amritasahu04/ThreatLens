@@ -33,3 +33,53 @@ def test_dashboard_blocks_cross_origin(client):
 
 def test_dashboard_settings(client):
     assert client.get('/api/v1/settings').json()['target_policy'] == 'Loopback only'
+
+def test_dashboard_invalid_host(client):
+    response = client.get(
+        "/api/v1/scans",
+        headers={"Host": "untrusted.invalid"}
+    )
+
+    assert response.status_code == 403
+
+
+def test_dashboard_missing_client_header(client):
+    response = client.get(
+        "/api/v1/scans",
+        headers={"X-ThreatLens-Client": ""}
+    )
+
+    assert response.status_code == 403
+
+
+def test_dashboard_cross_site_request(client):
+    response = client.get(
+        "/api/v1/scans",
+        headers={"Sec-Fetch-Site": "cross-site"}
+    )
+
+    assert response.status_code == 403
+
+
+def test_dashboard_rejects_query_target(client):
+    response = client.post(
+        "/api/v1/scans",
+        json={
+            "url": "http://127.0.0.1:8001/?id=1",
+            "authorized": True
+        }
+    )
+
+    assert response.status_code == 422
+
+
+def test_dashboard_rejects_invalid_url(client):
+    response = client.post(
+        "/api/v1/scans",
+        json={
+            "url": "ftp://127.0.0.1/",
+            "authorized": True
+        }
+    )
+
+    assert response.status_code == 422

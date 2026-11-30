@@ -8,15 +8,41 @@ class Settings(BaseSettings):
     DEBUG: bool = False
 
     # HTTP configuration
-    REQUEST_TIMEOUT: float = Field(default=10.0, gt=0)
-    MAX_CONCURRENT_REQUESTS: int = Field(default=5, ge=1, le=20)
-    REQUESTS_PER_SECOND: float = Field(default=3.0, gt=0)
-    MAX_RESPONSE_SIZE: int = Field(default=2_000_000, gt=0)
+    REQUEST_TIMEOUT: float = Field(
+        default=10.0, ge=1, le=30
+    )
+
+    MAX_CONCURRENT_REQUESTS: int = Field(
+        default=5, ge=1, le=20
+    )
+
+    REQUESTS_PER_SECOND: float = Field(
+        default=3.0, ge=0.5, le=10
+    )
+
+    MAX_RESPONSE_SIZE: int = Field(
+        default=2_000_000, ge=1024, le=5_000_000
+    )
 
     # Scanner configuration
-    MAX_SCAN_PAGES: int = Field(default=100, ge=1)
-    MAX_CRAWL_DEPTH: int = Field(default=3, ge=0)
-    MAX_REDIRECTS: int = Field(default=5, ge=0)
+    MAX_SCAN_PAGES: int = Field(
+        default=100, ge=1, le=200
+    )
+
+    MAX_CRAWL_DEPTH: int = Field(
+        default=3, ge=0, le=5
+    )
+
+    MAX_REDIRECTS: int = Field(
+        default=5, ge=0, le=5
+    )
+
+    # Memory protection
+    MAX_CRAWL_RESPONSE_BYTES: int = Field(
+        default=25_000_000,
+        ge=1_000_000,
+        le=50_000_000
+    )
 
     # Security configuration
     VERIFY_SSL: bool = True
