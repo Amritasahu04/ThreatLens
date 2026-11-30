@@ -41,3 +41,9 @@ build/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# ThreatTrack local database and scan history
+data/
+*.db-wal
+*.db-shm
+*.db-journal

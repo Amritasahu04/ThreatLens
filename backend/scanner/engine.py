@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from backend.correlation.engine import ThreatChain
 from backend.core.logger import logger
 from backend.core.exceptions import ScanError
-
+from backend.models.tracking import ModuleCoverage
 from backend.models.target import Target
 from backend.models.finding import Finding
 from backend.models.scan import ScanResult, ScanStatus
@@ -109,6 +109,16 @@ class ScannerEngine:
                 )
 
                 result.findings.extend(findings)
+
+                if 200 <= response.status_code < 300:
+
+                    result.module_coverage.append(
+                        ModuleCoverage(
+                            url=response.url,
+                            module=module.name,
+                            version=module.version
+                        )
+                    )
 
             except Exception as exc:
 

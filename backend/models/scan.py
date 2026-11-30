@@ -7,7 +7,12 @@ from backend.models.graph import AttackSurfaceGraph
 from backend.models.target import Target
 from backend.models.finding import Finding, Severity
 from backend.models.recon import ReconResult
+
 from backend.models.correlation import ThreatChainResult
+from backend.models.tracking import (
+    ModuleCoverage,
+    ThreatTrackResult
+)
 class ScanStatus(str, Enum):
     PENDING = "pending"
     RUNNING = "running"
@@ -24,6 +29,11 @@ class ScanResult(BaseModel):
     verification_summary: VerificationSummary | None = None
     attack_surface: AttackSurfaceGraph | None = None
     correlation: ThreatChainResult | None = None
+    tracking: ThreatTrackResult | None = None
+
+    module_coverage: list[ModuleCoverage] = Field(
+        default_factory=list
+    )
     status: ScanStatus = ScanStatus.PENDING
 
     created_at: datetime = Field(
