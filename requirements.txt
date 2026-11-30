@@ -10,3 +10,4 @@ aiosqlite
 reportlab
 pytest
 pytest-asyncio
+httpx2
